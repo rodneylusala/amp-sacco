@@ -1,0 +1,59 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Admin Login - AMP SACCO</title>
+<style>
+  body{font-family:Arial;background:#f4f6f8;color:#05204a;margin:0;padding:20px}
+  .container{max-width:900px;margin:30px auto;background:#fff;padding:20px;border-radius:8px}
+  input, button{font-size:18px;padding:10px;width:100%;margin:8px 0}
+  button{background:#05204a;color:#fff;border:none;border-radius:6px}
+  table{width:100%;border-collapse:collapse;margin-top:10px}
+  th,td{padding:10px;border:1px solid #ddd;font-size:18px}
+  .grid{display:grid;grid-template-columns:1fr;gap:20px}
+</style>
+</head>
+<body>
+  <div class="container">
+    <h2>Admin Login</h2>
+    <input id="email" placeholder="Email" value="admin@amp.com"/>
+    <input id="password" placeholder="Password" type="password" value="AdminPass123"/>
+    <button onclick="login()">Login</button>
+    <p id="msg" style="color:red"></p>
+    <div id="adminArea" style="display:none">
+      <h3>Members</h3><div id="members"></div>
+      <h3>Loans</h3><div id="loans"></div>
+      <h3>Payments</h3><div id="payments"></div>
+      <button onclick="logout()" style="background:#008037">Logout</button>
+    </div>
+  </div>
+  <script>
+    async function login(){
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const res = await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});
+      if(res.ok){
+        const data = await res.json();
+        localStorage.setItem('token',data.token);
+        loadAdmin();
+      } else {
+        const err = await res.json();
+        document.getElementById('msg').innerText = err.error || 'Login failed';
+      }
+    }
+    async function loadAdmin(){
+      const token = localStorage.getItem('token');
+      if(!token) return;
+      const m = await fetch('/api/admin/members',{headers:{'Authorization':'Bearer '+token}});
+      const l = await fetch('/api/admin/loans',{headers:{'Authorization':'Bearer '+token}});
+      const p = await fetch('/api/admin/payments',{headers:{'Authorization':'Bearer '+token}});
+      if(!m.ok){ document.getElementById('msg').innerText='Forbidden or session error'; return; }
+      const md = await m.json(); const ld = await l.json(); const pd = await p.json();
+      document.getElementById('members').innerHTML = '<table><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Account</th><th>Role</th></tr></thead><tbody>'+md.members.map(x=>'<tr><td>'+x.id+'</td><td>'+x.name+'</td><td>'+x.email+'</td><td>'+x.account_number+'</td><td>'+x.role+'</td></tr>').join('')+'</tbody></table>';
+      document.getElementById('loans').innerHTML = '<table><thead><tr><th>ID</th><th>UserID</th><th>Amount</th><th>Outstanding</th><th>Status</th></tr></thead><tbody>'+ld.loans.map(l=>'<tr><td>'+l.id+'</td><td>'+l.userId+'</td><td>'+l.amount+'</td><td>'+l.outstanding+'</td><td>'+l.status+'</td></tr>').join('')+'</tbody></table>';
+      document.getElementById('payments').innerHTML = '<table><thead><tr><th>ID</th><th>UserID</th><th>LoanID</th><th>Amount</th><th>Date</th></tr></thead><tbody>'+pd.payments.map(p=>'<tr><td>'+p.id+'</td><td>'+p.userId+'</td><td>'+p.loanId+'</td><td>'+p.amount+'</td><td>'+new Date(p.payment_date).toLocaleString()+'</td></tr>').join('')+'</tbody></table>';
+      document.getElementById('adminArea').style.display='block';
+    }
+    function logout(){ localStorage.removeItem('token'); location.reload(); }
+    window.onload = ()=>{ if(localStorage.getItem('token')) loadAdmin(); };
+  </script>
+</body>
+</html>

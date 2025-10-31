@@ -1,0 +1,59 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Member Login - AMP SACCO</title>
+<style>
+  body{font-family:Arial;background:#f4f6f8;color:#05204a;margin:0;padding:20px}
+  .container{max-width:500px;margin:30px auto;background:#fff;padding:20px;border-radius:8px}
+  input, button{font-size:18px;padding:10px;width:100%;margin:8px 0}
+  button{background:#008037;color:#fff;border:none;border-radius:6px}
+  table{width:100%;border-collapse:collapse;margin-top:10px}
+  th,td{padding:10px;border:1px solid #ddd;font-size:18px}
+</style>
+</head>
+<body>
+  <div class="container">
+    <h2>Member Login</h2>
+    <input id="email" placeholder="Email" value="member@amp.com"/>
+    <input id="password" placeholder="Password" type="password" value="Password123"/>
+    <button onclick="login()">Login</button>
+    <p id="msg" style="color:red"></p>
+    <div id="dashboard" style="display:none">
+      <h3 id="welcome"></h3>
+      <p id="acct"></p>
+      <h3>Loans</h3><div id="loans"></div>
+      <h3>Payments</h3><div id="payments"></div>
+      <button onclick="logout()" style="background:#05204a">Logout</button>
+    </div>
+  </div>
+  <script>
+    async function login(){
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const res = await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});
+      if(res.ok){
+        const data = await res.json();
+        localStorage.setItem('token',data.token);
+        loadDashboard();
+      } else {
+        const err = await res.json();
+        document.getElementById('msg').innerText = err.error || 'Login failed';
+      }
+    }
+    async function loadDashboard(){
+      const token = localStorage.getItem('token');
+      if(!token) return;
+      const res = await fetch('/api/dashboard',{headers:{'Authorization':'Bearer '+token}});
+      if(!res.ok){ document.getElementById('msg').innerText='Session error'; return; }
+      const data = await res.json();
+      document.getElementById('welcome').innerText = 'Welcome, '+data.user.name;
+      document.getElementById('acct').innerText = 'Account: '+data.user.account_number+' | Email: '+data.user.email;
+      document.getElementById('loans').innerHTML = '<table><thead><tr><th>ID</th><th>Amount</th><th>Outstanding</th><th>Status</th></tr></thead><tbody>'+data.loans.map(l=>'<tr><td>'+l.id+'</td><td>'+l.amount+'</td><td>'+l.outstanding+'</td><td>'+l.status+'</td></tr>').join('')+'</tbody></table>';
+      document.getElementById('payments').innerHTML = '<table><thead><tr><th>ID</th><th>LoanID</th><th>Amount</th><th>Date</th></tr></thead><tbody>'+data.payments.map(p=>'<tr><td>'+p.id+'</td><td>'+p.loanId+'</td><td>'+p.amount+'</td><td>'+new Date(p.payment_date).toLocaleString()+'</td></tr>').join('')+'</tbody></table>';
+      document.getElementById('dashboard').style.display='block';
+    }
+    function logout(){ localStorage.removeItem('token'); location.reload(); }
+    // auto-load if token present
+    window.onload = ()=>{ if(localStorage.getItem('token')) loadDashboard(); };
+  </script>
+</body>
+</html>
